@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>The Backrooms - V8.4 (Visibility & Clue Update)</title> <!-- Sürüm notu güncellendi -->
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Courier New', Courier, monospace; }
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #d4cd78; text-align: center; background-color: rgba(0,0,0,0.9); transition: opacity 0.5s; }
+        .hidden { display: none; opacity: 0; }
+        .menu-box { border: 2px solid #d4cd78; padding: 30px; background: #1a1a1a; max-width: 600px; position: relative; }
+        .menu-box h1 { font-size: 50px; margin: 0 0 20px 0; letter-spacing: 5px; color: #d4cd78; }
+        .game-over h1 { color: #a12323; }
+        .menu-box p { color: #aaa; line-height: 1.6; }
+        .menu-button { font-size: 24px; cursor: pointer; border: 2px solid #d4cd78; padding: 15px 30px; margin-top: 20px; display: inline-block; background: #1a1a1a; transition: background-color 0.3s; }
+        .menu-button:hover { background-color: #38341e; }
+        .menu-button.small { font-size: 18px; padding: 10px 20px; margin: 5px; }
+        .button-group { display: flex; justify-content: center; }
+        #fps-counter { position: absolute; top: 10px; right: 10px; color: white; background: rgba(0,0,0,0.5); padding: 5px; z-index: 5; }
+        #dot { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background-color: white; border-radius: 50%; transform: translate(-50%, -50%); z-index: 5; }
+        #interaction-prompt { position: absolute; bottom: 5%; left: 50%; transform: translateX(-50%); color: white; background: rgba(0,0,0,0.7); padding: 10px 15px; border-radius: 5px; font-size: 18px; z-index: 5; }
+        #inventory-screen { background-color: rgba(0,0,0,0.85); backdrop-filter: blur(5px); }
+        #inventory-grid { display: grid; grid-template-columns: repeat(6, 100px); gap: 15px; border-right: 2px solid #444; padding-right: 20px; }
+        .inventory-slot { width: 100px; height: 130px; background-color: rgba(255,255,255,0.05); border: 1px solid #555; cursor: pointer; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 18px; padding: 5px; box-sizing: border-box; }
+        .item-name { font-size: 24px; pointer-events: none; }
+        .item-actions { display: flex; margin-top: 10px; visibility: hidden; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+        .inventory-slot:hover .item-actions { visibility: visible; opacity: 1; pointer-events: all; }
+        .item-actions button { background: #333; border: 1px solid #777; color: white; padding: 5px 10px; margin: 0 2px; cursor: pointer; } .item-actions button:hover { background: #555; }
+        #inventory-view { width: 400px; height: 520px; background: #111; border: 1px solid #555; margin-left: 20px; } #inventory-view-canvas { width: 100%; height: 100%; }
+        #code-panel input { width: 200px; height: 50px; background: #111; border: 2px solid #d4cd78; color: white; font-size: 30px; text-align: center; letter-spacing: 10px; margin-bottom: 15px; }
+        #quest-log { position: absolute; top: 10px; left: 10px; color: white; background: rgba(0,0,0,0.5); padding: 10px; z-index: 5; text-align: left; border: 1px solid #444; }
+        #quest-log h3 { margin: 0 0 5px 0; border-bottom: 1px solid #555; padding-bottom: 5px; }
+        #quest-log ul { margin: 0; padding: 0 0 0 20px; list-style-type: square; }
+        #stamina-bar { position: absolute; bottom: 10%; left: 50%; transform: translateX(-50%); width: 200px; height: 10px; background-color: rgba(0,0,0,0.5); border: 1px solid #888; z-index: 5; }
+        #stamina-bar-inner { width: 100%; height: 100%; background-color: #d4cd78; transition: width 0.2s; }
+        #chapter-end-screen { background-color: #000; }
+        #chapter-end-text { font-size: 50px; color: white; transition: text-shadow 1.5s, opacity 1.5s; opacity: 0; }
+    </style>
+</head>
+<body>
+    <div id="warning-screen" class="overlay"><div class="menu-box"><h1>UYARI</h1><p>Bu oyun, akıcı bir deneyim için güçlü bir işlemci ve ekran kartı gerektirebilir.<br>Minimum 8GB RAM ve 2GB VRAM önerilmektedir.</p><div id="warn-continue-btn" class="menu-button">DEVAM ET</div></div></div>
+    <div id="main-menu" class="overlay hidden"><div class="menu-box"><h1>THE BACKROOMS</h1><div id="play-btn" class="menu-button">OYNA</div><div class="button-group"><div id="settings-btn" class="menu-button small">AYARLAR</div><div id="about-btn" class="menu-button small">HAKKINDA</div></div>
+        <p style="margin-top: 30px; color: #666;">Son Sürüm: 5.4</p>
+    </div></div>
+    <div id="settings-screen" class="overlay hidden"><div class="menu-box"><h1>GRAFİK AYARLARI</h1><div class="button-group"><div class="menu-button small" data-quality="low">DÜŞÜK</div><div class="menu-button small" data-quality="medium">ORTA</div><div class="menu-button small" data-quality="high">YÜKSEK</div><div class="menu-button small" data-quality="ultra">ULTRA</div></div><div id="settings-back-btn" class="menu-button">GERİ</div></div></div>
+    <div id="about-screen" class="overlay hidden"><div class="menu-box"><h1>HAKKINDA</h1><p>Bu oyun, "Gubik Games" tarafından en yeni nesil web teknolojileri kullanılarak geliştirilmiştir.<br>Oyun deneyimini zenginleştirmek için gelecekte güncellemeler alacaktır.</p><div id="about-back-btn" class="menu-button">GERİ</div></div></div>
+    <div id="ultra-warning-screen" class="overlay hidden"><div class="menu-box"><h1>ULTRA GRAFİK UYARISI</h1><p>Ultra ayarı seçmek; yükleme süresini uzatabilir, donma, kasma ve tarayıcı çökmeleri yaşatabilir. Yaratık kovalaması sırasındaki ışık efektleri oyununuzu kararsız hale getirebilir.<br><br><b>Minimum Önerilen: 16GB RAM ve 12GB VRAM.</b><br>Aksi takdirde çökmeler başlayacaktır.</p><div class="button-group"><div id="ultra-accept-btn" class="menu-button small">DEVAM ET</div><div id="ultra-cancel-btn" class="menu-button small">İPTAL ET</div></div></div></div>
+    <div id="loading-screen" class="overlay hidden"><div class="menu-box"><h1>YÜKLENİYOR...</h1><p>Bu işlem biraz zaman alabilir.</p></div></div>
+    <div id="game-over-screen" class="overlay hidden"><div class="menu-box game-over"><h1>YAKALANDIN</h1><p>Sesler arasında kayboldun.</p></div></div>
+    <div id="chapter-end-screen" class="overlay hidden"><h1 id="chapter-end-text"></h1></div>
+    <div id="game-ui" class="hidden">
+        <div id="quest-log"><h3>Bölüm 1</h3><ul id="quest-list"><li>5 kağıt bul (0/5)</li><li>Kapıyı aç ve kaç</li></ul></div>
+        <div id="fps-counter">FPS: 0</div>
+        <div id="dot"></div>
+        <div id="interaction-prompt"></div>
+        <div id="stamina-bar"><div id="stamina-bar-inner"></div></div>
+    </div>
+    <div id="inventory-screen" class="overlay hidden"><div style="display: flex;"><div id="inventory-grid"></div><div id="inventory-view"><canvas id="inventory-view-canvas"></canvas></div></div><p style="position: absolute; bottom: 20px;">[TAB] ile Kapat</p></div>
+    <div id="code-panel" class="overlay hidden"><div class="menu-box"><p>KAPI ŞİFRESİNİ GİR</p><input type="text" id="code-input" maxlength="5"><div id="code-submit-btn" class="menu-button">GİR</div>
+        <p style="font-size: 14px; margin-top: 15px;">[E] ya da [TAB] ile Çık</p>
+    </div></div>
+
+    <script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }</script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        const WALL_HEIGHT = 4, MOVEMENT_SPEED = 4.0, RUN_SPEED = 7.5, PLAYER_HEIGHT = 1.7, PLAYER_RADIUS = 0.45, MAP_SIZE = 60, TILE_SIZE = 5, GRAVITY = 30.0;
+        let camera, scene, renderer, controls, raycaster;
+        let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false, canJump = true, isRunning = false;
+        let prevTime = performance.now(), velocity = new THREE.Vector3(), direction = new THREE.Vector3();
+        let mapData = [];
+        let audioCtx, humOscillator, nextStepTime = 0, headBobTimer = 0;
+        let gameState = 'menu', interactables = [], highlightedObject = null, inventory = [], finalCode = '', codeSolution = [];
+        let monster, monsterState = 'IDLE', monsterTargetPosition = new THREE.Vector3();
+        const MONSTER_PATROL_SPEED = 2.5, MONSTER_CHASE_SPEED = 18.5, CHASE_RADIUS = 28, RESET_RADIUS = 45, CATCH_RADIUS = 1.5;
+        let whisperGainNode;
+        let graphicsSettings = { quality: 'high', textureSize: 256 };
+        const MAX_STAMINA = 100; let currentStamina = MAX_STAMINA; const STAMINA_DEPLETION = 25; const STAMINA_REGEN = 10;
+        const STAMINA_REGEN_DELAY = 2.0;
+        let staminaRegenCooldown = 0;
+        let hasFlashlight = false;
+        let spotLight;
+        let codePanelOpenTime = 0;
+        let ambientLight;
+        let lightsAreOn = true;
+        let adrenalineEndTime = 0;
+
+        const allElements = { warningScreen: document.getElementById('warning-screen'), mainMenu: document.getElementById('main-menu'), loadingScreen: document.getElementById('loading-screen'), gameOverScreen: document.getElementById('game-over-screen'), gameUI: document.getElementById('game-ui'), interactionPrompt: document.getElementById('interaction-prompt'), inventoryScreen: document.getElementById('inventory-screen'), codePanel: document.getElementById('code-panel'), codeInput: document.getElementById('code-input'), fpsCounter: document.getElementById('fps-counter'), settingsScreen: document.getElementById('settings-screen'), aboutScreen: document.getElementById('about-screen'), ultraWarningScreen: document.getElementById('ultra-warning-screen'), questList: document.getElementById('quest-list'), staminaBar: document.getElementById('stamina-bar-inner'), chapterEndScreen: document.getElementById('chapter-end-screen'), chapterEndText: document.getElementById('chapter-end-text') };
+        
+        function playUISound(type) { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); const t = audioCtx.currentTime; const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); osc.connect(gain); gain.connect(audioCtx.destination); if (type === 'click') { osc.type = 'sine'; osc.frequency.setValueAtTime(200, t); gain.gain.setValueAtTime(0.2, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1); } else if (type === 'hover') { osc.type = 'triangle'; osc.frequency.setValueAtTime(600, t); gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05); } osc.start(t); osc.stop(t + 0.1); }
+        function switchMenu(hide, show) { hide.classList.add('hidden'); if(show) show.classList.remove('hidden'); }
+        document.getElementById('warn-continue-btn').addEventListener('click', () => { playUISound('click'); switchMenu(allElements.warningScreen, allElements.mainMenu); });
+        document.getElementById('play-btn').addEventListener('click', () => { playUISound('click'); switchMenu(allElements.mainMenu, allElements.loadingScreen); gameState = 'loading'; setTimeout(init, 100); });
+        document.getElementById('settings-btn').addEventListener('click', () => { playUISound('click'); switchMenu(allElements.mainMenu, allElements.settingsScreen); }); document.getElementById('about-btn').addEventListener('click', () => { playUISound('click'); switchMenu(allElements.mainMenu, allElements.aboutScreen); }); document.getElementById('settings-back-btn').addEventListener('click', () => { playUISound('click'); switchMenu(allElements.settingsScreen, allElements.mainMenu); }); document.getElementById('about-back-btn').addEventListener('click', () => { playUISound('click'); switchMenu(allElements.aboutScreen, allElements.mainMenu); }); document.querySelectorAll('#settings-screen [data-quality]').forEach(btn => { btn.addEventListener('click', () => { playUISound('click'); const quality = btn.dataset.quality; if (quality === 'ultra') { switchMenu(allElements.settingsScreen, allElements.ultraWarningScreen); } else { const sizes = { low: 64, medium: 128, high: 256 }; graphicsSettings = { quality: quality, textureSize: sizes[quality] }; } }); });
+        document.getElementById('ultra-cancel-btn').addEventListener('click', () => { playUISound('click'); switchMenu(allElements.ultraWarningScreen, allElements.settingsScreen); });
+        document.getElementById('ultra-accept-btn').addEventListener('click', () => { playUISound('click'); graphicsSettings = { quality: 'ultra', textureSize: 512 }; switchMenu(allElements.ultraWarningScreen, allElements.settingsScreen); });
+        
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xcebf82);
+            scene.fog = new THREE.Fog(0xcebf82, 1, 50);
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.01, 1000); raycaster = new THREE.Raycaster();
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            
+            spotLight = new THREE.SpotLight(0xffffff, 15, 30, Math.PI * 0.15, 0.5, 0);
+            spotLight.position.set(0, 0, 0); spotLight.target.position.set(0,0,-1); spotLight.visible = false;
+            camera.add(spotLight); camera.add(spotLight.target);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            generateMaze(); buildWorld(); generatePuzzle(); populateWorld();
+            
+            renderer.compile(scene, camera);
+            
+            controls = new PointerLockControls(camera, document.body); scene.add(controls.getObject()); const mid = Math.floor(MAP_SIZE / 2); controls.getObject().position.set(mid * TILE_SIZE, PLAYER_HEIGHT, mid * TILE_SIZE);
+            setupEventListeners();
+            switchMenu(allElements.loadingScreen, allElements.gameUI);
+            controls.lock();
+            gameState = 'playing';
+            initAudio();
+            animate();
+        }
+
+        function buildWorld() { const WALL_THICKNESS = 0.2; const MAX_LIGHTS = 150; let lightCount = 0; let wallMat, floorMat, ceilingMat; if (graphicsSettings.quality === 'low') { wallMat = new THREE.MeshStandardMaterial({ color: '#d1c37f' }); floorMat = new THREE.MeshStandardMaterial({ color: '#8c7b5d' }); ceilingMat = new THREE.MeshStandardMaterial({ color: '#cccccc' }); } else { wallMat = new THREE.MeshStandardMaterial({ map: createNoiseTexture('wall') }); floorMat = new THREE.MeshStandardMaterial({ map: createNoiseTexture('floor') }); ceilingMat = new THREE.MeshStandardMaterial({ map: createNoiseTexture('ceiling') }); } const wallGeo = new THREE.BoxGeometry(TILE_SIZE, WALL_HEIGHT, TILE_SIZE); const floorCeilingGeo = new THREE.BoxGeometry(TILE_SIZE, WALL_THICKNESS, TILE_SIZE); const wallMatrices = [], floorMatrices = [], ceilingMatrices = []; const dummy = new THREE.Object3D(); for (let x = 0; x < MAP_SIZE; x++) { for (let z = 0; z < MAP_SIZE; z++) { dummy.position.set(x * TILE_SIZE, -WALL_THICKNESS / 2, z * TILE_SIZE); dummy.updateMatrix(); floorMatrices.push(dummy.matrix.clone()); dummy.position.set(x * TILE_SIZE, WALL_HEIGHT + WALL_THICKNESS / 2, z * TILE_SIZE); dummy.updateMatrix(); ceilingMatrices.push(dummy.matrix.clone()); if (lightCount < MAX_LIGHTS && mapData[x][z] === 0 && Math.random() > 0.85) { createFluorescentLight(x * TILE_SIZE, z * TILE_SIZE); lightCount++; } if (mapData[x][z] === 1) { dummy.position.set(x * TILE_SIZE, WALL_HEIGHT / 2, z * TILE_SIZE); dummy.updateMatrix(); wallMatrices.push(dummy.matrix.clone()); } } } const floorMesh = new THREE.InstancedMesh(floorCeilingGeo, floorMat, floorMatrices.length); const ceilingMesh = new THREE.InstancedMesh(floorCeilingGeo, ceilingMat, ceilingMatrices.length); const wallMesh = new THREE.InstancedMesh(wallGeo, wallMat, wallMatrices.length); floorMatrices.forEach((m, i) => floorMesh.setMatrixAt(i, m)); ceilingMatrices.forEach((m, i) => ceilingMesh.setMatrixAt(i, m)); wallMatrices.forEach((m, i) => wallMesh.setMatrixAt(i, m)); scene.add(floorMesh, ceilingMesh, wallMesh); }
+        function generateMaze() { for (let x = 0; x < MAP_SIZE; x++) { mapData[x] = []; for (let z = 0; z < MAP_SIZE; z++) { mapData[x][z] = (x < 2 || x > MAP_SIZE - 3 || z < 2 || z > MAP_SIZE - 3 || Math.random() < 0.25) ? 1 : 0; } } const mid = Math.floor(MAP_SIZE/2); for(let i=-2; i<=2; i++){ for(let j=-2; j<=2; j++){ if(mapData[mid+i] && mapData[mid+i][mid+j] !== undefined) mapData[mid+i][mid+j] = 0; } } }
+        function createNoiseTexture(type) { const size = graphicsSettings.textureSize; const canvas = document.createElement('canvas'); canvas.width = size; canvas.height = size; const ctx = canvas.getContext('2d'); if (type === 'wall') { ctx.fillStyle = '#d1c37f'; ctx.fillRect(0, 0, size, size); for (let i = 0; i < size*60; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2); } ctx.strokeStyle = `rgba(0,0,0,0.04)`; ctx.lineWidth = 1; for(let i=0; i<10; i++){ ctx.beginPath(); ctx.moveTo(i*size/10,0); ctx.lineTo(i*size/10,size); ctx.stroke(); } for (let i = 0; i < 5; i++) { const x = Math.random()*size, y = Math.random()*size, r = size*0.1 + Math.random()*size*0.1; const grad = ctx.createRadialGradient(x,y,0,x,y,r); grad.addColorStop(0, 'rgba(92, 84, 46, 0.2)'); grad.addColorStop(1, 'rgba(92, 84, 46, 0)'); ctx.fillStyle = grad; ctx.fillRect(x-r, y-r, r*2, r*2); } } else if (type === 'floor') { ctx.fillStyle = '#8c7b5d'; ctx.fillRect(0, 0, size, size); for (let i = 0; i < size*80; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.1})`; ctx.fillRect(Math.random() * size, Math.random() * size, 3, 3); } ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.lineWidth=2; for (let i = 0; i < size; i += 32) { ctx.strokeRect(i, 0, 32, size); } } else if (type === 'ceiling') { ctx.fillStyle = '#cccccc'; ctx.fillRect(0, 0, size, size); for (let i = 0; i < size*100; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.1})`; ctx.beginPath(); ctx.arc(Math.random()*size, Math.random()*size, Math.random()*1.5, 0, Math.PI*2); ctx.fill(); } ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.lineWidth=3; const tileSize = 64; for (let i = 0; i < size; i += tileSize) { ctx.strokeRect(0, i, size, tileSize); ctx.strokeRect(i, 0, tileSize, size); } } return new THREE.CanvasTexture(canvas); }
+        function createFluorescentLight(x, z) { const light = new THREE.PointLight(0xffffee, 20, 15); light.position.set(x, WALL_HEIGHT - 1, z); scene.add(light); }
+        function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); if (!humOscillator) { humOscillator = audioCtx.createOscillator(); humOscillator.type = 'sawtooth'; humOscillator.frequency.value = 50; const filter = audioCtx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 120; const gain = audioCtx.createGain(); gain.gain.value = 0.05; humOscillator.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination); humOscillator.start(); } if (!whisperGainNode) { const bufferSize = 2 * audioCtx.sampleRate; const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate); const output = buffer.getChannelData(0); let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0; for (let i = 0; i < bufferSize; i++) { const white = Math.random() * 2 - 1; b0 = 0.99886 * b0 + white * 0.0555179; b1 = 0.99332 * b1 + white * 0.0750759; b2 = 0.96900 * b2 + white * 0.1538520; b3 = 0.86650 * b3 + white * 0.3104856; b4 = 0.55000 * b4 + white * 0.5329522; b5 = -0.7616 * b5 - white * 0.0168980; output[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362; output[i] *= 0.11; b6 = white * 0.115926; } const source = audioCtx.createBufferSource(); source.buffer = buffer; source.loop = true; whisperGainNode = audioCtx.createGain(); whisperGainNode.gain.value = 0; source.connect(whisperGainNode); whisperGainNode.connect(audioCtx.destination); source.start(); } }
+        function playSound(type) { if (!audioCtx) return; const t = audioCtx.currentTime; if (type === 'footstep') { const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.1, audioCtx.sampleRate); const data = buffer.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1; const source = audioCtx.createBufferSource(); source.buffer = buffer; const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = isRunning ? 400 : 300; const mainGain = audioCtx.createGain(); mainGain.gain.setValueAtTime(isRunning ? 0.3 : 0.2, t); mainGain.gain.exponentialRampToValueAtTime(0.01, t + 0.1); source.connect(filter); filter.connect(mainGain); if (isRunning) { const delay = audioCtx.createDelay(0.5); delay.delayTime.value = 0.2; const feedback = audioCtx.createGain(); feedback.gain.value = 0.4; mainGain.connect(delay); delay.connect(feedback); feedback.connect(delay); mainGain.connect(audioCtx.destination); delay.connect(audioCtx.destination); } else { mainGain.connect(audioCtx.destination); } source.start(t); } else if (type === 'pickup') { const osc = audioCtx.createOscillator(); osc.type = 'triangle'; const gain = audioCtx.createGain(); osc.frequency.setValueAtTime(440, t); osc.frequency.exponentialRampToValueAtTime(880, t + 0.1); gain.gain.setValueAtTime(0.3, t); gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.1);
+        } else if (type === 'jump') { const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); osc.type = 'sine'; osc.frequency.setValueAtTime(150, t); osc.frequency.exponentialRampToValueAtTime(300, t + 0.1); gain.gain.setValueAtTime(0.2, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.1);
+        } else if (type === 'flashlight_click') { const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); osc.type = 'square'; osc.frequency.setValueAtTime(1800, t); osc.frequency.linearRampToValueAtTime(1500, t + 0.05); gain.gain.setValueAtTime(0.1, t); gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.05); } }
+        function checkCollision(pos) { const playerMinX = pos.x - PLAYER_RADIUS; const playerMaxX = pos.x + PLAYER_RADIUS; const playerMinZ = pos.z - PLAYER_RADIUS; const playerMaxZ = pos.z + PLAYER_RADIUS; const gridX = Math.floor(pos.x / TILE_SIZE); const gridZ = Math.floor(pos.z / TILE_SIZE); for (let x = gridX - 1; x <= gridX + 1; x++) { for (let z = gridZ - 1; z <= gridZ + 1; z++) { if (mapData[x]?.[z] === 1) { const wallMinX = x * TILE_SIZE - TILE_SIZE / 2; const wallMaxX = x * TILE_SIZE + TILE_SIZE / 2; const wallMinZ = z * TILE_SIZE - TILE_SIZE / 2; const wallMaxZ = z * TILE_SIZE + TILE_SIZE / 2; if (playerMaxX > wallMinX && playerMinX < wallMaxX && playerMaxZ > wallMinZ && playerMinZ < wallMaxZ) return true; } } } return false; }
+        function generatePuzzle() { const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; let positions = [1, 2, 3, 4, 5]; for (let i = 0; i < 5; i++) { codeSolution.push({ type: 'paper', char: chars.charAt(Math.floor(Math.random() * chars.length)), order: positions[i] }); } finalCode = codeSolution.map(item => item.char).join(''); }
+        function placePuzzleItems() { const mid = Math.floor(MAP_SIZE/2); const startWallZ = mid - 2; mapData[mid][startWallZ] = 1; createPaper(mid, startWallZ + 1, 'south', codeSolution[0]); createFlashlight(mid + 1, mid); let placedItems = 1; while (placedItems < 5) { const x = Math.floor(Math.random() * (MAP_SIZE - 4)) + 2; const z = Math.floor(Math.random() * (MAP_SIZE - 4)) + 2;
+            if (mapData[x]?.[z] === 0 && Math.hypot(x - mid, z - mid) > 5 && mapData[x+1]?.[z] === 1) { createPaper(x, z, 'east', codeSolution[placedItems++]); } } let doorPlaced = false; while(!doorPlaced) { const x = Math.floor(Math.random() * MAP_SIZE); const z = Math.floor(Math.random() * MAP_SIZE);
+            if (mapData[x]?.[z] === 0 && Math.hypot(x - mid, z - mid) > (MAP_SIZE*0.3) && mapData[x+1]?.[z] === 1 && mapData[x-1]?.[z] === 0) { createDoor(x, z, 'east'); doorPlaced = true; } } }
+        function populateWorld() { placePuzzleItems(); const mid = Math.floor(MAP_SIZE/2); createAdrenaline(mid + 1, mid + 1); createHints(); createSlide(mid-3, mid-3); }
+        // --- İSTEK 3 ve 4: KAĞIT GÖRÜNÜRLÜĞÜ VE VARİL EKLEMESİ ---
+        function createPaper(x, z, wallDir, data) { const paperMat = new THREE.MeshBasicMaterial({ map: createPaperTexture(data.char, data.order), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }); const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.65), paperMat); let pos = new THREE.Vector3(x * TILE_SIZE, PLAYER_HEIGHT, z * TILE_SIZE); let rot = new THREE.Euler(); if (wallDir === 'east') { pos.x += TILE_SIZE/2; rot.y = -Math.PI/2; } else if (wallDir === 'north') { pos.z -= TILE_SIZE/2; rot.y = 0; } else if (wallDir === 'south') { pos.z += TILE_SIZE/2; rot.y = Math.PI; } paper.position.copy(pos); paper.rotation.copy(rot); data.x = x; data.z = z; paper.userData = { type: 'paper', data: data }; scene.add(paper); interactables.push(paper); createBarrel(pos, rot); }
+        function createDoor(x, z, wallDir) { const door = new THREE.Mesh(new THREE.BoxGeometry(TILE_SIZE*0.8, WALL_HEIGHT*0.9, 0.2), new THREE.MeshStandardMaterial({ color: 0x333333 })); let pos = new THREE.Vector3(x * TILE_SIZE, WALL_HEIGHT/2, z * TILE_SIZE); if (wallDir === 'east') { pos.x += TILE_SIZE/2 - 0.01; } door.position.copy(pos); door.userData = {type: 'door'}; scene.add(door); interactables.push(door); }
+        function createFlashlight(x, z) { const group = new THREE.Group(); const bodyMat = new THREE.MeshStandardMaterial({color: 0x3d3d3d, roughness: 0.4, metalness: 0.9}); const gripMat = new THREE.MeshStandardMaterial({color: 0x1a1a1a, roughness: 0.8}); const lensMat = new THREE.MeshStandardMaterial({color: 0xeeffff, transparent: true, opacity: 0.3}); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 24), bodyMat); const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.15, 24), gripMat); handle.position.y = -0.12; const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 24), lensMat); lens.position.y = 0.05; group.add(body, handle, lens); group.position.set(x * TILE_SIZE, 0.15, z * TILE_SIZE); group.rotation.x = Math.PI / 2; group.rotation.z = Math.PI / 4; group.userData = { type: 'flashlight' }; scene.add(group); interactables.push(group); }
+        function createPaperTexture(char, order) { const canvas = document.createElement('canvas'); canvas.width=256; canvas.height=334; const ctx = canvas.getContext('2d'); ctx.fillStyle = '#f5eeda'; ctx.fillRect(0,0,256,334); ctx.fillStyle = '#333'; ctx.font = 'bold 150px "Courier New"'; ctx.textAlign = 'center'; ctx.fillText(char, 128, 160); ctx.font = '30px "Courier New"'; ctx.fillText(`Sıra: ${order}`, 128, 280); return new THREE.CanvasTexture(canvas); }
+        function createAdrenaline(x, z) { const group = new THREE.Group(); const matBody = new THREE.MeshStandardMaterial({color: 0xeeeeff, transparent: true, opacity: 0.8}); const matNeedle = new THREE.MeshStandardMaterial({color: 0xbbbbbb, metalness: 1.0}); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.15, 8), matBody); const needle = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.05, 8), matNeedle); needle.position.y = 0.1; group.add(body, needle); group.position.set(x * TILE_SIZE, 0.1, z * TILE_SIZE); group.userData = { type: 'adrenaline', data: { type: 'adrenaline', name: 'Adrenalin' } }; scene.add(group); interactables.push(group); }
+        function createBloodTrail(startVec2, endVec2) { const mat = new THREE.MeshBasicMaterial({color: 0x8b0000, transparent: true, opacity: 0.6}); for(let i=0; i<1; i+=0.05) { const pos = new THREE.Vector2().lerpVectors(startVec2, endVec2, i); const gridX = Math.floor(pos.x); const gridZ = Math.floor(pos.y); if (mapData[gridX]?.[gridZ] === 0) { const geo = new THREE.PlaneGeometry(0.5, 0.5); const splat = new THREE.Mesh(geo, mat); splat.position.set(pos.x * TILE_SIZE + (Math.random()-0.5), 0.01, pos.y * TILE_SIZE + (Math.random()-0.5)); splat.rotation.x = -Math.PI/2; splat.rotation.z = Math.random() * Math.PI; scene.add(splat); } } }
+        // --- İSTEK 4: VARİL OLUŞTURMA FONKSİYONU GÜNCELLENDİ ---
+        function createBarrel(paperPos, paperRot) { const geo = new THREE.CylinderGeometry(0.4, 0.4, 0.8, 16); const mat = new THREE.MeshStandardMaterial({color: 0x5a3d2b}); const barrel = new THREE.Mesh(geo,mat); barrel.position.copy(paperPos); barrel.position.y = 0.4; // Varilin zemine oturmasını sağla
+            // Varili duvardan biraz öne çek
+            const offset = new THREE.Vector3(0,0,-0.8);
+            offset.applyEuler(paperRot);
+            barrel.position.add(offset);
+            scene.add(barrel);
+        }
+        function createHints() { for(let i = 0; i < 3; i++){ const paper = codeSolution[i+1]; const wallDir = Math.random() > 0.5 ? 'x' : 'z'; const offset = Math.random() > 0.5 ? 5 : -5; const x = paper.x + (wallDir === 'x' ? offset : 0); const z = paper.z + (wallDir === 'z' ? offset : 0); if(mapData[x]?.[z] === 1) { const hintMat = new THREE.MeshBasicMaterial({map: createHintTexture('arrow'), transparent: true, polygonOffset: true, polygonOffsetFactor: -4}); const hint = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), hintMat); hint.position.set((x*TILE_SIZE), PLAYER_HEIGHT, (z*TILE_SIZE)); if(offset > 0) hint.rotation.y = wallDir === 'x' ? -Math.PI/2 : 0; else hint.rotation.y = wallDir === 'x' ? Math.PI/2 : Math.PI; scene.add(hint); } } }
+        function createSlide(x, z) { const mat = new THREE.MeshStandardMaterial({color: 0x0000ff}); const geo = new THREE.BoxGeometry(1, 1, 3); const slide = new THREE.Mesh(geo, mat); slide.position.set(x*TILE_SIZE, 0.5, z*TILE_SIZE); slide.userData = {type: 'slide'}; scene.add(slide); interactables.push(slide); }
+        function createHintTexture(type) { const canvas = document.createElement('canvas'); canvas.width=128; canvas.height=128; const ctx = canvas.getContext('2d'); ctx.fillStyle = type === 'arrow' ? '#550000' : '#cccccc'; ctx.font = 'bold 90px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (type === 'arrow') ctx.fillText('→', 64, 64); else ctx.fillText('EXIT', 64, 64); return new THREE.CanvasTexture(canvas); }
+
+        function setupEventListeners() {
+            controls.addEventListener('lock', () => { switchMenu(allElements.mainMenu, allElements.gameUI); gameState = 'playing'; });
+            controls.addEventListener('unlock', () => { if(gameState === 'playing' || gameState === 'paused') { switchMenu(allElements.gameUI, allElements.mainMenu); gameState = 'menu'; if(audioCtx) audioCtx.suspend(); } });
+            window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); }); document.addEventListener('keydown', (e) => onKey(e, true)); document.addEventListener('keyup', (e) => onKey(e, false)); document.getElementById('code-submit-btn').addEventListener('click', checkCode);
+        }
+        function onKey(event, isDown) { if (gameState === 'playing' || gameState === 'paused') { switch (event.code) { case 'KeyW': moveForward = isDown; break; case 'KeyA': moveLeft = isDown; break; case 'KeyS': moveBackward = isDown; break; case 'KeyD': moveRight = isDown; break; case 'ShiftLeft': isRunning = isDown; break; case 'Space': if (isDown && canJump) { velocity.y = 10; canJump = false; playSound('jump'); } break; case 'KeyE': if (isDown && highlightedObject && gameState === 'playing') { interactWithObject(); } break; case 'KeyF': if (isDown && hasFlashlight) { spotLight.visible = !spotLight.visible; playSound('flashlight_click'); spotLight.intensity = lightsAreOn ? 3 : 15; } break; case 'Tab': if (isDown) { event.preventDefault(); toggleInventory(); } break; } } else if (gameState === 'inventory' && event.code === 'Tab' && isDown) { event.preventDefault(); toggleInventory();
+        } else if (gameState === 'codepanel') { if (isDown && (event.code === 'KeyE' || event.code === 'Tab') && performance.now() - codePanelOpenTime > 500) { if (event.code === 'Tab') event.preventDefault(); closeCodePanel(); } } }
+        function checkInteractions() { allElements.interactionPrompt.classList.add('hidden'); highlightedObject = null; raycaster.setFromCamera({x:0, y:0}, camera); const intersects = raycaster.intersectObjects(interactables); if (intersects.length > 0 && intersects[0].distance < 4) { highlightedObject = intersects[0].object; if(highlightedObject.parent.userData.type) highlightedObject = highlightedObject.parent;
+            if (highlightedObject.userData.type === 'paper') allElements.interactionPrompt.innerText = "[E] Kağıdı Al"; else if (highlightedObject.userData.type === 'door') allElements.interactionPrompt.innerText = "[E] Şifreyi Gir"; else if (highlightedObject.userData.type === 'flashlight') allElements.interactionPrompt.innerText = "[E] Feneri Al"; else if (highlightedObject.userData.type === 'adrenaline') allElements.interactionPrompt.innerText = "[E] Adrenalini Al"; else if (highlightedObject.userData.type === 'slide') allElements.interactionPrompt.innerText = "[E] İncele";
+            allElements.interactionPrompt.classList.remove('hidden'); } }
+        function interactWithObject() { if (highlightedObject.userData.type === 'paper' || highlightedObject.userData.type === 'adrenaline') { playSound('pickup'); inventory.push(highlightedObject.userData.data); scene.remove(highlightedObject.parent); interactables = interactables.filter(item => item !== highlightedObject); if(highlightedObject.userData.type === 'paper') allElements.questList.innerHTML = `<li>5 kağıt bul (${inventory.filter(i=>i.type==='paper').length}/5)</li><li>Kapıyı aç ve kaç</li>`;
+        } else if (highlightedObject.userData.type === 'door') { gameState = 'codepanel'; controls.unlock(); allElements.codePanel.classList.remove('hidden'); allElements.codeInput.focus(); codePanelOpenTime = performance.now(); } else if (highlightedObject.userData.type === 'flashlight') { playSound('pickup'); hasFlashlight = true; scene.remove(highlightedObject); interactables = interactables.filter(item => item !== highlightedObject); allElements.interactionPrompt.innerText = "Fener alındı! Açmak/Kapatmak için [F] tuşunu kullan."; setTimeout(() => { if (highlightedObject === null) allElements.interactionPrompt.classList.add('hidden'); }, 3000);
+        } else if (highlightedObject.userData.type === 'slide') { allElements.interactionPrompt.innerText = "Çok yakında yeni son..."; setTimeout(() => { if (highlightedObject.userData.type === 'slide') allElements.interactionPrompt.classList.add('hidden'); }, 2000); } }
+        function toggleInventory() { if (gameState === 'playing') { gameState = 'inventory'; controls.unlock(); allElements.inventoryScreen.classList.remove('hidden'); renderInventory(); } else if (gameState === 'inventory') { gameState = 'playing'; allElements.inventoryScreen.classList.add('hidden'); controls.lock(); } }
+        function renderInventory() { const grid = document.getElementById('inventory-grid'); grid.innerHTML = ''; for (let i = 0; i < 12; i++) { const slot = document.createElement('div'); slot.className = 'inventory-slot'; if (inventory[i]) { const item = inventory[i]; const nameEl = document.createElement('div'); nameEl.className = 'item-name'; nameEl.innerText = item.type === 'paper' ? item.char : item.name; slot.appendChild(nameEl); const actionsEl = document.createElement('div'); actionsEl.className = 'item-actions'; const dropBtn = document.createElement('button'); dropBtn.innerText = 'At'; dropBtn.onclick = () => { dropItem(i); }; actionsEl.appendChild(dropBtn); if (item.type === 'adrenaline') { const useBtn = document.createElement('button'); useBtn.innerText = 'Kullan'; useBtn.onclick = () => { useAdrenaline(i); }; actionsEl.appendChild(useBtn); } slot.appendChild(actionsEl); } grid.appendChild(slot); } }
+        function dropItem(index) { const itemData = inventory.splice(index, 1)[0]; const playerPos = controls.getObject().position; const dir = new THREE.Vector3(); camera.getWorldDirection(dir); const spawnPos = playerPos.clone().add(dir.multiplyScalar(1.5)); if (itemData.type === 'paper') { createPaper(Math.round(spawnPos.x/TILE_SIZE), Math.round(spawnPos.z/TILE_SIZE), 'north', itemData); } else if (itemData.type === 'adrenaline') { createAdrenaline(Math.round(spawnPos.x/TILE_SIZE), Math.round(spawnPos.z/TILE_SIZE)); } renderInventory(); }
+        function useAdrenaline(index) { inventory.splice(index, 1); adrenalineEndTime = performance.now() + 10000; renderInventory(); }
+        function viewPaper(paperData) { const canvas = document.getElementById('inventory-view-canvas'); const texture = createPaperTexture(paperData.char, paperData.order); const ctx = canvas.getContext('2d'); ctx.clearRect(0,0,canvas.width,canvas.height); ctx.drawImage(texture.image, 0, 0, canvas.width, canvas.height); }
+        function checkCode() { if (allElements.codeInput.value.toUpperCase() === finalCode) { playUISound('click'); gameState = 'won'; allElements.codePanel.classList.add('hidden'); allElements.gameUI.classList.add('hidden'); startChapterEndSequence(); } else { playUISound('click'); allElements.codeInput.style.borderColor = 'red'; setTimeout(() => { allElements.codeInput.style.borderColor = '#d4cd78'; allElements.codeInput.value = ''; }, 1000); } }
+        function startChapterEndSequence() { switchMenu(document.querySelector('#game-ui').parentElement, allElements.chapterEndScreen); const textEl = allElements.chapterEndText; const fadeIn = (el) => { el.style.opacity = 1; el.style.textShadow = '0 0 25px white'; }; const fadeOut = (el) => { el.style.opacity = 0; el.style.textShadow = '0 0 5px white'; }; setTimeout(() => { textEl.innerText = "1. Bölüm Bitti"; fadeIn(textEl); }, 500); setTimeout(() => fadeOut(textEl), 3500); setTimeout(() => { textEl.innerText = "Çok Yakında: 2. Bölüm"; fadeIn(textEl); }, 5500); setTimeout(() => fadeOut(textEl), 8500); setTimeout(() => window.location.reload(), 10500); }
+        function closeCodePanel() { gameState = 'playing'; allElements.codePanel.classList.add('hidden'); controls.lock(); }
+        function createMonsterFaceTexture() { const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256; const ctx = canvas.getContext('2d'); const glow = ctx.createRadialGradient(128, 100, 10, 128, 100, 80); glow.addColorStop(0, 'rgba(255, 20, 20, 0.8)'); glow.addColorStop(1, 'rgba(50, 0, 0, 0)'); ctx.fillStyle = glow; ctx.fillRect(0, 0, 256, 256); ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(100, 100, 5, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(156, 100, 5, 0, Math.PI * 2); ctx.fill(); return new THREE.CanvasTexture(canvas); }
+        function createMonster() { const geo = new THREE.PlaneGeometry(2.5, 2.5); const mat = new THREE.MeshBasicMaterial({ map: createMonsterFaceTexture(), transparent: true, alphaTest: 0.1 }); monster = new THREE.Mesh(geo, mat); let placed = false; while(!placed) { const x = Math.floor(Math.random() * MAP_SIZE); const z = Math.floor(Math.random() * MAP_SIZE); if(mapData[x]?.[z] === 0 && Math.hypot(x-MAP_SIZE/2, z-MAP_SIZE/2) > 20) { monster.position.set(x * TILE_SIZE, PLAYER_HEIGHT - 0.3, z * TILE_SIZE); placed = true; } } scene.add(monster); setNewMonsterTarget(); }
+        function setNewMonsterTarget() { let found = false; while(!found) { const x = Math.floor(Math.random() * MAP_SIZE); const z = Math.floor(Math.random() * MAP_SIZE); if(mapData[x]?.[z] === 0) { monsterTargetPosition.set(x*TILE_SIZE, PLAYER_HEIGHT-0.3, z*TILE_SIZE); found = true; } } }
+        function updateMonster(delta) { if (!monster) return; const playerPos = controls.getObject().position; const distanceToPlayer = monster.position.distanceTo(playerPos); if (distanceToPlayer < CATCH_RADIUS) { triggerGameOver(); return; } if (distanceToPlayer < CHASE_RADIUS) { monsterState = 'CHASING'; } else if (distanceToPlayer > RESET_RADIUS) { monsterState = 'IDLE'; }
+            let targetPos = playerPos; let speed = MONSTER_PATROL_SPEED; if (monsterState === 'CHASING') { speed = MONSTER_CHASE_SPEED; }
+            const direction = new THREE.Vector3().subVectors(targetPos, monster.position).normalize(); const moveVec = direction.multiplyScalar(speed * delta); const oldPos = monster.position.clone(); monster.position.x += moveVec.x; if(checkCollision(monster.position)) { monster.position.x = oldPos.x; } monster.position.z += moveVec.z; if(checkCollision(monster.position)) { monster.position.z = oldPos.z; } monster.lookAt(playerPos.x, monster.position.y, playerPos.z); }
+        function triggerGameOver() { gameState = 'gameOver'; controls.unlock(); allElements.gameUI.classList.add('hidden'); allElements.gameOverScreen.classList.remove('hidden'); }
+
+        let frameCount = 0; let fpsPrevTime = performance.now();
+        function animate() {
+            if (gameState === 'won' || gameState === 'gameOver') return; requestAnimationFrame(animate);
+            const time = performance.now(); const delta = Math.min(0.05, (time - prevTime) / 1000); prevTime = time; 
+            frameCount++; if (time > fpsPrevTime + 1000) { allElements.fpsCounter.innerText = `FPS: ${frameCount}`; fpsPrevTime = time; frameCount = 0; }
+            if (gameState === 'playing') {
+                updateMonster(delta); checkInteractions();
+                const isMoving = moveForward || moveBackward || moveLeft || moveRight;
+                const adrenalineActive = performance.now() < adrenalineEndTime;
+                const canSprint = isRunning && (currentStamina > 0 || adrenalineActive) && isMoving;
+                if (canSprint && !adrenalineActive) { currentStamina -= STAMINA_DEPLETION * delta; staminaRegenCooldown = STAMINA_REGEN_DELAY; } else if (!adrenalineActive) { if (staminaRegenCooldown > 0) { staminaRegenCooldown -= delta; } else if (currentStamina < MAX_STAMINA) { currentStamina += STAMINA_REGEN * delta; } }
+                if (adrenalineActive) { currentStamina = MAX_STAMINA; }
+                currentStamina = Math.max(0, Math.min(MAX_STAMINA, currentStamina));
+                allElements.staminaBar.style.width = `${(currentStamina/MAX_STAMINA)*100}%`;
+                
+                velocity.x -= velocity.x * 10.0 * delta; velocity.z -= velocity.z * 10.0 * delta; velocity.y -= GRAVITY * delta;
+                direction.z = Number(moveForward) - Number(moveBackward); direction.x = Number(moveRight) - Number(moveLeft); direction.normalize();
+                const speed = canSprint ? RUN_SPEED : MOVEMENT_SPEED;
+                if (moveForward || moveBackward) velocity.z -= direction.z * speed * 40.0 * delta; if (moveLeft || moveRight) velocity.x -= direction.x * speed * 40.0 * delta;
+                
+                const player = controls.getObject(); const oldPosition = player.position.clone();
+                controls.moveRight(-velocity.x * delta); if (checkCollision(player.position)) { player.position.x = oldPosition.x; }
+                const midPosition = player.position.clone(); controls.moveForward(-velocity.z * delta); if (checkCollision(player.position)) { player.position.z = midPosition.z; }
+                
+                player.position.y += velocity.y * delta; let bobOffset = 0;
+                if (canJump && isMoving) { const bobSpeed = canSprint ? 16:10, bobIntensity = canSprint ? 0.09:0.05; headBobTimer += delta * bobSpeed; bobOffset = Math.sin(headBobTimer) * bobIntensity; if(headBobTimer > nextStepTime) { playSound('footstep'); nextStepTime = headBobTimer + (canSprint? Math.PI*0.8:Math.PI); } }
+                if (player.position.y < PLAYER_HEIGHT) { velocity.y = 0; player.position.y = PLAYER_HEIGHT; canJump = true; }
+                if (canJump) player.position.y += bobOffset;
+            }
+            
+            const isChasing = monsterState === 'CHASING';
+            if (isChasing && lightsAreOn) {
+                lightsAreOn = false;
+                scene.traverse(obj => { if (obj.isPointLight) obj.intensity = 0; });
+                ambientLight.intensity = 0.01;
+                scene.background.set(0x000000);
+                if (scene.fog) scene.fog = null;
+                if (spotLight.visible) spotLight.intensity = 15;
+            } else if (!isChasing && !lightsAreOn) {
+                lightsAreOn = true;
+                scene.traverse(obj => { if (obj.isPointLight) obj.intensity = 20; });
+                ambientLight.intensity = 0.5;
+                scene.background.set(0xcebf82);
+                if (!scene.fog) scene.fog = new THREE.Fog(0xcebf82, 1, 50);
+                if (spotLight.visible) spotLight.intensity = 3;
+            }
+
+            if (whisperGainNode) { const targetGain = isChasing ? 0.6 : 0; whisperGainNode.gain.linearRampToValueAtTime(targetGain, audioCtx.currentTime + 0.5); }
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
